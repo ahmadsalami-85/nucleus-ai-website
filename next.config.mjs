@@ -1,15 +1,7 @@
 /** @type {import('next').NextConfig} */
 const config = {
-  output: "standalone",
   devIndicators: false,
   poweredByHeader: false,
-  serverExternalPackages: ["pdfjs-dist"],
-  outputFileTracingIncludes: {
-    "/api/lokal": [
-      "node_modules/pdfjs-dist/legacy/build/pdf*.mjs",
-      "node_modules/@napi-rs/canvas*/**/*",
-    ],
-  },
   async headers() {
     return [
       {

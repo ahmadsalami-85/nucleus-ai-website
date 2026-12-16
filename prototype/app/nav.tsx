@@ -1,8 +1,10 @@
 "use client";
+import { useLanguage, LanguageSwitch } from "./language";
 import { useState } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Brand } from "./brand";
 export function Nav() {
+  const { t } = useLanguage();
   const [open, set] = useState(false);
   return (
     <header className="mast">
@@ -11,20 +13,23 @@ export function Nav() {
         <nav
           id="menu"
           className={open ? "links show" : "links"}
-          aria-label="Hauptmenü"
+          aria-label={t("Hauptmenü")}
           onClick={() => set(false)}
         >
-          <a href="#funktionen">Funktionen</a>
-          <a href="#ablauf">So funktioniert’s</a>
-          <a href="#datenschutz">Datenschutz</a>
+          <a href="#funktionen">{t("Funktionen")}</a>
+          <a href="#ablauf">{t("So funktioniert’s")}</a>
+          <a href="#datenschutz">{t("Datenschutz")}</a>
           <a href="#faq">FAQ</a>
         </nav>
-        <a className="btn gold small" href="/arbeitsbereich">
-          App öffnen <ArrowUpRight size={18} />
-        </a>
+        <div className="nav-tools">
+          <LanguageSwitch />
+          <a className="btn gold small" href="/arbeitsbereich">
+            {t("App öffnen")} <ArrowUpRight size={18} />
+          </a>
+        </div>
         <button
           className="burger"
-          aria-label="Menü"
+          aria-label={t("Menü")}
           aria-controls="menu"
           aria-expanded={open}
           onClick={() => set(!open)}

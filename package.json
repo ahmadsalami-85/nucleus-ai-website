@@ -9,18 +9,19 @@
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "npm run check && npm run qa",
     "check": "tsc --noEmit",
-    "evaluate": "tsx scripts/evaluate.ts",
-    "bundle": "node scripts/bundle.mjs",
     "qa": "node scripts/qa.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
     "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/instrument-serif": "5.3.1",
+    "@fontsource/poppins": "5.3.1",
     "lucide-react": "1.93.0",
+    "motion": "15.0.3",
     "next": "16.5.2",
-    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -31,10 +32,6 @@
     "axe-core": "4.14.1",
     "playwright": "1.66.0",
     "prettier": "3.10.3",
-    "tsx": "4.23.16",
     "typescript": "7.0.2"
-  },
-  "optionalDependencies": {
-    "node-win-x64": "24.24.0"
   }
 }

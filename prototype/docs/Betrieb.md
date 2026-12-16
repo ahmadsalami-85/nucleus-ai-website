@@ -2,6 +2,8 @@
 
 ## Start
 
+Mit **DE / EN** oben rechts wechseln Sie zwischen Deutsch und Englisch. Der Browser merkt sich die Wahl. Der Sprachwechsel übersetzt die Bedienoberfläche und Prüfhinweise. Die Dokumenttexte, Suchbegriffe und Quellen bleiben im Original. Für das Modell und die Prüfregeln sind weiterhin deutschsprachige Bauunterlagen vorgesehen.
+
 Entpacken Sie das gesamte Windows-Paket lokal. Doppelklicken Sie auf Start.cmd und lassen Sie das Fenster offen. Falls der Browser geschlossen bleibt, öffnen Sie http://127.0.0.1:3277. Prüfen Sie bei einem Portkonflikt zuerst, ob bereits eine Instanz läuft. Beenden Sie den Dienst mit Strg+C.
 
 ## Durchlauf mit zwei erfundenen Texten

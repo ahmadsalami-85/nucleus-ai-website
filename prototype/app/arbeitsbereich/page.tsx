@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage, LanguageSwitch } from "../language";
 import { useState, useEffect, type FormEvent } from "react";
 import {
   Archive,
@@ -38,6 +39,7 @@ const tabs = [
   ["modell", "Modell", BrainCircuit],
 ] as const;
 
+class ApiError extends Error {}
 async function api<T>(
   action: string,
   data: FormData = new FormData(),
@@ -50,21 +52,22 @@ async function api<T>(
     headers: { "x-nucleus": "lokal" },
     body: data,
   });
-  if (!res.ok) throw new Error((await res.json()).error);
+  if (!res.ok) throw new ApiError((await res.json()).error);
   return action === "download" ? ((await res.blob()) as T) : res.json();
 }
 
 function FileField() {
+  const { t } = useLanguage();
   const [filename, set] = useState("");
   return (
     <label className="drop">
       <Upload size={29} />
-      <strong>{filename || "Datei auswählen oder hier ablegen"}</strong>
-      <span>Text-PDF oder TXT · bis 8 MB</span>
+      <strong>{filename || t("Datei auswählen oder hier ablegen")}</strong>
+      <span>{t("Text-PDF oder TXT · bis 8 MB")}</span>
       <input
         type="file"
         name="file"
-        aria-label="Datei auswählen"
+        aria-label={t("Datei auswählen")}
         required
         accept=".txt,.pdf"
         onChange={(e) => set(e.target.files?.[0]?.name || "")}
@@ -78,6 +81,7 @@ function formData(e: FormEvent<HTMLFormElement>) {
 }
 
 export default function Workspace() {
+  const { t, system, language } = useLanguage();
   const [state, set] = useState<Summary>();
   const [route, routeTo] = useState("");
   const [doc, show] = useState<Detail>();
@@ -98,7 +102,12 @@ export default function Workspace() {
     state?.entries.filter(
       (e) =>
         !!e.label === archive &&
-        [e.filename, e.project, e.label || e.proposal || ""]
+        [
+          e.filename,
+          e.project,
+          e.label || e.proposal || "",
+          system(e.label || e.proposal || ""),
+        ]
           .join(" ")
           .toLowerCase()
           .includes(filter.trim().toLowerCase()),
@@ -115,10 +124,7 @@ export default function Workspace() {
       await task();
     } catch (e) {
       fail(
-        e instanceof Error &&
-          /[äöüß]|^(Bitte|Nur |Die |Lokale|Diese |Dokument|Datei|Seite|PDF|Text|Ungültige)/.test(
-            e.message,
-          )
+        e instanceof ApiError
           ? e.message
           : "Lokaler Dienst nicht erreichbar. Bitte starten Sie die Anwendung erneut.",
       );
@@ -186,8 +192,10 @@ export default function Workspace() {
     if (
       !confirm(
         source
-          ? "Quelle und Textauszüge dauerhaft aus der Bibliothek entfernen?"
-          : "Original, Text und Freigabe dauerhaft löschen? Beachten Sie Ihre Aufbewahrungspflichten.",
+          ? t("Quelle und Textauszüge dauerhaft aus der Bibliothek entfernen?")
+          : t(
+              "Original, Text und Freigabe dauerhaft löschen? Beachten Sie Ihre Aufbewahrungspflichten.",
+            ),
       )
     )
       return;
@@ -235,14 +243,15 @@ export default function Workspace() {
         <div className="wrap bar">
           <Brand />
           <a className="back" href="/">
-            <ArrowLeft size={17} /> Startseite
+            <ArrowLeft size={17} /> {t("Startseite")}
           </a>
           <span className="local">
-            <WifiOff size={16} /> Lokaler Betrieb
+            <WifiOff size={16} /> {t("Lokaler Betrieb")}
           </span>
+          <LanguageSwitch />
         </div>
       </header>
-      <nav className="worknav" aria-label="Arbeitsbereich">
+      <nav className="worknav" aria-label={t("Arbeitsbereich")}>
         <div className="wrap">
           {tabs.map(([key, name, Icon]) => (
             <a
@@ -254,7 +263,7 @@ export default function Workspace() {
               }}
             >
               <Icon size={19} />
-              {name}
+              {t(name)}
             </a>
           ))}
         </div>
@@ -272,12 +281,12 @@ export default function Workspace() {
       >
         {error && (
           <div role="alert" className="notice warn">
-            {error}
+            {system(error)}
           </div>
         )}
         <div role="status">
-          {msg && <div className="notice">{msg}</div>}
-          {busy && <div className="loading">Wird verarbeitet …</div>}
+          {msg && <div className="notice">{system(msg)}</div>}
+          {busy && <div className="loading">{t("Wird verarbeitet …")}</div>}
         </div>
         <datalist id="projects">
           {projects.map((p) => (
@@ -287,24 +296,26 @@ export default function Workspace() {
         {state && doc && (
           <>
             <button className="back" onClick={reset}>
-              <ArrowLeft size={17} /> Zurück zur Übersicht
+              <ArrowLeft size={17} /> {t("Zurück zur Übersicht")}
             </button>
             <h1>{doc.filename}</h1>
             {duplicate === doc.id && (
               <div className="notice warn">
-                Datei bereits vorhanden. Sie sehen den bestehenden Eintrag im
-                Projekt „{doc.project}“.
+                {t(
+                  "Datei bereits vorhanden. Sie sehen den bestehenden Eintrag im Projekt „{project}“.",
+                  { project: doc.project },
+                )}
               </div>
             )}
             {!doc.intact && (
               <div className="notice warn">
-                Prüfsumme weicht ab. Die Datei ist gesperrt.
+                {t("Prüfsumme weicht ab. Die Datei ist gesperrt.")}
               </div>
             )}
             <div className="columns">
               <section className="panel">
                 <div className="between">
-                  <h2>Dokumenttext</h2>
+                  <h2>{t("Dokumenttext")}</h2>
                   <button
                     className="link"
                     disabled={busy || !doc.intact}
@@ -317,8 +328,8 @@ export default function Workspace() {
                 <p className="fine">
                   SHA-256 ·{" "}
                   {doc.intact
-                    ? "Original stimmt mit dem Import überein"
-                    : "Abweichung"}
+                    ? t("Original stimmt mit dem Import überein")
+                    : t("Abweichung")}
                 </p>
                 <code>{doc.hash}</code>
                 <button
@@ -326,22 +337,24 @@ export default function Workspace() {
                   disabled={busy}
                   onClick={() => remove(doc.id)}
                 >
-                  <Trash2 size={16} /> Dokument löschen
+                  <Trash2 size={16} /> {t("Dokument löschen")}
                 </button>
               </section>
               <form className="panel" onSubmit={approve}>
-                <h2>Prüfergebnis</h2>
+                <h2>{t("Prüfergebnis")}</h2>
                 <p>
-                  Modell v{doc.version} ·{" "}
-                  {doc.proposal || "Keine eindeutige Zuordnung"}
+                  {t("Modell")} v{doc.version} ·{" "}
+                  {doc.proposal
+                    ? t(doc.proposal)
+                    : t("Keine eindeutige Zuordnung")}
                 </p>
                 {doc.terms.length > 0 && (
                   <p className="fine">
-                    Erkannte Begriffe · {doc.terms.join(", ")}
+                    {t("Erkannte Begriffe")} · {doc.terms.join(", ")}
                   </p>
                 )}
                 <label>
-                  Projekt
+                  {t("Projekt")}
                   <input
                     required
                     name="project"
@@ -351,28 +364,32 @@ export default function Workspace() {
                   />
                 </label>
                 <label>
-                  Dokumentart
+                  {t("Dokumentart")}
                   <select
                     required
                     name="label"
                     value={label}
                     onChange={(e) => choose(e.target.value as Category)}
                   >
-                    <option value="">Bitte auswählen</option>
+                    <option value="">{t("Bitte auswählen")}</option>
                     {categories.map((c) => (
-                      <option key={c}>{c}</option>
+                      <option key={c} value={c}>
+                        {t(c)}
+                      </option>
                     ))}
                   </select>
                 </label>
                 <div className={"notice " + (check.length ? "warn" : "")}>
                   {check.length
-                    ? "Kein Hinweis gefunden auf " + check.join(", ") + "."
-                    : "Alle geprüften Merkmale im Text gefunden."}{" "}
-                  Bitte Angaben fachlich kontrollieren.
+                    ? t("Kein Hinweis gefunden auf {fields}.", {
+                        fields: check.map(system).join(", "),
+                      })
+                    : t("Alle geprüften Merkmale im Text gefunden.")}{" "}
+                  {t("Bitte Angaben fachlich kontrollieren.")}
                 </div>
-                <h3>Normen und Vorschriften</h3>
+                <h3>{t("Normen und Vorschriften")}</h3>
                 {!doc.refs.length && (
-                  <p>Keine unterstützten Verweise erkannt.</p>
+                  <p>{t("Keine unterstützten Verweise erkannt.")}</p>
                 )}
                 {doc.refs.map((r) => (
                   <div
@@ -394,12 +411,13 @@ export default function Workspace() {
                       {r.edition && ":" + r.edition} {r.section}{" "}
                       <ArrowRight size={16} />
                     </a>{" "}
-                    · {r.info}
+                    · {system(r.info)}
                   </div>
                 ))}
                 <p className="fine">
-                  Nur Textabgleich. Keine Aussage zu Gültigkeit oder
-                  Konformität.
+                  {t(
+                    "Nur Textabgleich. Keine Aussage zu Gültigkeit oder Konformität.",
+                  )}
                 </p>
                 <label className="check">
                   <input
@@ -407,13 +425,13 @@ export default function Workspace() {
                     defaultChecked={!!doc.train}
                     name="train"
                   />
-                  Für lokales Training freigeben
+                  {t("Für lokales Training freigeben")}
                 </label>
                 <button className="btn gold" disabled={busy || !doc.intact}>
                   <CheckCircle2 size={19} />
                   {doc.label
-                    ? "Änderungen speichern"
-                    : "Prüfung bestätigen und ablegen"}
+                    ? t("Änderungen speichern")
+                    : t("Prüfung bestätigen und ablegen")}
                 </button>
               </form>
             </div>
@@ -421,58 +439,62 @@ export default function Workspace() {
         )}
         {state && !doc && (tab === "eingang" || archive) && (
           <>
-            <div className="eyebrow">Arbeitsbereich</div>
+            <div className="eyebrow">{t("Arbeitsbereich")}</div>
             <h1>
               {archive
-                ? "Projektarchiv"
+                ? t("Projektarchiv")
                 : isDemo
-                  ? "Musterbericht prüfen"
-                  : "Bauunterlagen prüfen"}
+                  ? t("Musterbericht prüfen")
+                  : t("Bauunterlagen prüfen")}
             </h1>
             <div className={archive ? "" : "columns"}>
               {!archive && (
                 <form className="panel" key={route} onSubmit={submitFile}>
                   <div className="between">
-                    <h2>{isDemo ? "Fiktives Beispiel" : "Neues Dokument"}</h2>
+                    <h2>
+                      {isDemo ? t("Fiktives Beispiel") : t("Neues Dokument")}
+                    </h2>
                     <a
                       className="link"
                       href={isDemo ? "#eingang" : "#beispiel"}
                     >
-                      {isDemo ? "Eigene Datei" : "Beispiel öffnen"}{" "}
+                      {isDemo ? t("Eigene Datei") : t("Beispiel öffnen")}{" "}
                       <ArrowRight size={16} />
                     </a>
                   </div>
                   <label>
-                    Projekt
+                    {t("Projekt")}
                     <input
                       name="project"
                       required
                       maxLength={100}
                       list="projects"
-                      placeholder="z. B. Neubau Westflügel"
+                      placeholder={t("z. B. Neubau Westflügel")}
                       defaultValue={isDemo ? "Musterprojekt Westring" : ""}
                     />
                   </label>
-                  {isDemo ? <pre>{demo}</pre> : <FileField />}
+                  {isDemo ? <pre lang="de">{demo}</pre> : <FileField />}
                   <button className="btn gold" disabled={busy}>
-                    {isDemo ? "Beispiel prüfen" : "Dokument prüfen"}
+                    {isDemo ? t("Beispiel prüfen") : t("Dokument prüfen")}
                     <ArrowRight size={19} />
                   </button>
                   <p className="fine">
-                    <HardDrive size={15} /> Beim Prüfen werden Datei und Text
-                    lokal gespeichert. Verwenden Sie zunächst Testdaten.
+                    <HardDrive size={15} />{" "}
+                    {t(
+                      "Beim Prüfen werden Datei und Text lokal gespeichert. Verwenden Sie zunächst Testdaten.",
+                    )}
                   </p>
                 </form>
               )}
               <section className="panel">
                 <h2>
-                  {archive ? "Abgelegte Dokumente" : "Offene Prüfungen"} ·{" "}
+                  {archive ? t("Abgelegte Dokumente") : t("Offene Prüfungen")} ·{" "}
                   {entries.length}
                 </h2>
                 <input
                   type="search"
-                  aria-label="Dokumente filtern"
-                  placeholder="Projekt, Datei oder Art suchen"
+                  aria-label={t("Dokumente filtern")}
+                  placeholder={t("Projekt, Datei oder Art suchen")}
                   value={filter}
                   onChange={(e) => filterBy(e.target.value)}
                 />
@@ -481,21 +503,21 @@ export default function Workspace() {
                     <FolderOpen size={36} />
                     <h3>
                       {filter
-                        ? "Keine Treffer"
+                        ? t("Keine Treffer")
                         : archive
-                          ? "Das Archiv ist leer"
-                          : "Keine offenen Prüfungen"}
+                          ? t("Das Archiv ist leer")
+                          : t("Keine offenen Prüfungen")}
                     </h3>
                     <p>
                       {filter
-                        ? "Ändern Sie den Suchbegriff."
+                        ? t("Ändern Sie den Suchbegriff.")
                         : archive
-                          ? "Hier erscheinen bestätigte Dokumente."
-                          : "Neue Dokumente erscheinen hier bis zur Ablage."}
+                          ? t("Hier erscheinen bestätigte Dokumente.")
+                          : t("Neue Dokumente erscheinen hier bis zur Ablage.")}
                     </p>
                     {archive && !filter && (
                       <a className="link" href="#eingang">
-                        Dokument prüfen <ArrowRight size={16} />
+                        {t("Dokument prüfen")} <ArrowRight size={16} />
                       </a>
                     )}
                   </div>
@@ -511,8 +533,12 @@ export default function Workspace() {
                     <span>
                       <strong>{e.filename}</strong>
                       <small>
-                        {e.project} · {e.label || e.proposal || "Art offen"} ·{" "}
-                        {new Date(e.created).toLocaleDateString("de-DE")}
+                        {e.project} ·{" "}
+                        {system(e.label || e.proposal || "") || t("Art offen")}{" "}
+                        ·{" "}
+                        {new Date(e.created).toLocaleDateString(
+                          language === "de" ? "de-DE" : "en-GB",
+                        )}
                       </small>
                     </span>
                     <ChevronRight size={18} />
@@ -524,11 +550,11 @@ export default function Workspace() {
         )}
         {state && tab === "normen" && (
           <>
-            <div className="eyebrow">Eigene Bibliothek</div>
-            <h1>Normen und Vorschriften</h1>
+            <div className="eyebrow">{t("Eigene Bibliothek")}</div>
+            <h1>{t("Normen und Vorschriften")}</h1>
             <div className="columns">
               <section className="panel">
-                <h2>Fundstellen suchen</h2>
+                <h2>{t("Fundstellen suchen")}</h2>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -536,7 +562,7 @@ export default function Workspace() {
                   }}
                 >
                   <label>
-                    Quelle
+                    {t("Quelle")}
                     <select
                       value={scope}
                       onChange={(e) => {
@@ -544,7 +570,9 @@ export default function Workspace() {
                         result(undefined);
                       }}
                     >
-                      <option value="0">Alle Quellen ({sourceCount})</option>
+                      <option value="0">
+                        {t("Alle Quellen")} ({sourceCount})
+                      </option>
                       {state.sources.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name} · {s.edition} · {s.title}
@@ -553,12 +581,12 @@ export default function Workspace() {
                     </select>
                   </label>
                   <label>
-                    Suchbegriffe
+                    {t("Suchbegriffe")}
                     <input
                       type="search"
                       maxLength={120}
                       required
-                      placeholder="z. B. Betondeckung"
+                      placeholder={t("z. B. Betondeckung")}
                       value={query}
                       onChange={(e) => {
                         ask(e.target.value);
@@ -567,20 +595,29 @@ export default function Workspace() {
                     />
                   </label>
                   <button disabled={!sourceCount || busy} className="btn gold">
-                    <Search size={18} /> Lokal suchen
+                    <Search size={18} /> {t("Lokal suchen")}
                   </button>
                 </form>
                 {!sourceCount && (
                   <p>
-                    Importieren Sie zuerst einen eigenen Normtext oder eine
-                    Bauvorschrift.
+                    {t(
+                      "Importieren Sie zuerst einen eigenen Normtext oder eine Bauvorschrift.",
+                    )}
                   </p>
                 )}
                 {hits && (
                   <p>
                     {hits.length
-                      ? hits.length + " Fundstellen (maximal 30)"
-                      : "Keine passende Textstelle. Prüfen Sie Suchbegriffe und Quelle."}
+                      ? hits.length +
+                        " " +
+                        t(
+                          hits.length === 1
+                            ? "Fundstelle (maximal 30)"
+                            : "Fundstellen (maximal 30)",
+                        )
+                      : t(
+                          "Keine passende Textstelle. Prüfen Sie Suchbegriffe und Quelle.",
+                        )}
                   </p>
                 )}
                 {hits?.map((h) => (
@@ -592,26 +629,30 @@ export default function Workspace() {
                       {h.name} · {h.edition}
                     </strong>
                     <p>
-                      {h.title} · Seite {h.page}, Textblock {h.paragraph}
+                      {h.title} · {t("Seite")} {h.page}, {t("Textblock")}{" "}
+                      {h.paragraph}
                     </p>
                     <pre>{h.passage}</pre>
                   </article>
                 ))}
                 <p className="fine">
-                  Treffer sind Textauszüge. Prüfen Sie Original, Ausgabe,
-                  Bundesland und Anwendbarkeit im Projekt.
+                  {t(
+                    "Treffer sind Textauszüge. Prüfen Sie Original, Ausgabe, Bundesland und Anwendbarkeit im Projekt.",
+                  )}
                 </p>
               </section>
               <section className="panel">
                 <div className="between">
-                  <h2>Quellen · {sourceCount}</h2>
+                  <h2>
+                    {t("Quellen")} · {sourceCount}
+                  </h2>
                   <button className="link" onClick={() => adding(!add)}>
                     {add ? (
-                      "Abbrechen"
+                      t("Abbrechen")
                     ) : (
                       <>
                         <Plus size={16} />
-                        Quelle hinzufügen
+                        {t("Quelle hinzufügen")}
                       </>
                     )}
                   </button>
@@ -619,49 +660,52 @@ export default function Workspace() {
                 {add && (
                   <form onSubmit={saveSource}>
                     <label>
-                      Kennung
+                      {t("Kennung")}
                       <input
                         required
                         name="name"
                         maxLength={60}
-                        placeholder="z. B. DIN 1045-2"
+                        placeholder={t("z. B. DIN 1045-2")}
                       />
                     </label>
                     <label>
-                      Ausgabe oder Stand
+                      {t("Ausgabe oder Stand")}
                       <input
                         required
                         name="edition"
                         maxLength={50}
-                        placeholder="JJJJ-MM"
+                        placeholder={t("JJJJ-MM")}
                       />
                     </label>
                     <label>
-                      Titel und Geltungsbereich
+                      {t("Titel und Geltungsbereich")}
                       <input
                         required
                         name="title"
                         maxLength={160}
-                        placeholder="Bezeichnung, ggf. Bundesland"
+                        placeholder={t("Bezeichnung, ggf. Bundesland")}
                       />
                     </label>
                     <FileField />
                     <label className="check">
                       <input type="checkbox" required name="rights" />
-                      Ich darf diesen Text lokal speichern und durchsuchen.
+                      {t(
+                        "Ich darf diesen Text lokal speichern und durchsuchen.",
+                      )}
                     </label>
                     <button className="btn gold" disabled={busy}>
-                      Quelle importieren
+                      {t("Quelle importieren")}
                     </button>
                   </form>
                 )}
                 {!add && !sourceCount && (
                   <div className="empty">
                     <BookOpen size={36} />
-                    <h3>Noch keine Quellen</h3>
+                    <h3>{t("Noch keine Quellen")}</h3>
                     <p>
-                      Die Bibliothek enthält nur selbst importierte Texte. Sie
-                      wird nicht online aktualisiert.
+                      {t(
+                        "Die Bibliothek enthält nur selbst importierte Texte. Sie wird nicht online aktualisiert.",
+                      )}
                     </p>
                   </div>
                 )}
@@ -675,7 +719,7 @@ export default function Workspace() {
                       <small>{s.title}</small>
                     </span>
                     <button
-                      aria-label={"Quelle löschen " + s.name}
+                      aria-label={t("Quelle löschen") + " " + s.name}
                       disabled={busy}
                       onClick={() => remove(s.id, true)}
                     >
@@ -689,32 +733,35 @@ export default function Workspace() {
         )}
         {model && tab === "modell" && (
           <>
-            <div className="eyebrow">Lokales Training</div>
-            <h1>Dokumentenmodell</h1>
+            <div className="eyebrow">{t("Lokales Training")}</div>
+            <h1>{t("Dokumentenmodell")}</h1>
             <div className="columns">
               <section className="panel">
-                <h2>Aktive Version · v{model.version}</h2>
+                <h2>
+                  {t("Aktive Version")} · v{model.version}
+                </h2>
                 <p>
-                  Trainiert mit {model.examples} Texten, davon 32 fiktive
-                  Kurzbeispiele. Die Trefferqualität im Baustellenalltag ist
-                  noch nicht belegt.
+                  {t(
+                    "Trainiert mit {count} Texten, davon 32 fiktive Kurzbeispiele. Die Trefferqualität im Baustellenalltag ist noch nicht belegt.",
+                    { count: model.examples },
+                  )}
                 </p>
                 {categories.map((c) => (
                   <div className="row" key={c}>
-                    <span>{c}</span>
+                    <span>{t(c)}</span>
                     <strong>
                       {
                         state.entries.filter((e) => e.train && e.label === c)
                           .length
                       }{" "}
-                      freigegeben
+                      {t("freigegeben")}
                     </strong>
                   </div>
                 ))}
                 <div className="notice">
                   {model.pending
-                    ? "Neue Freigaben warten auf das Training."
-                    : "Alle Freigaben berücksichtigt."}
+                    ? t("Neue Freigaben warten auf das Training.")
+                    : t("Alle Freigaben berücksichtigt.")}
                 </div>
                 <button
                   className="btn gold"
@@ -729,28 +776,28 @@ export default function Workspace() {
                   }
                 >
                   <BrainCircuit size={19} />
-                  Modell trainieren
+                  {t("Modell trainieren")}
                 </button>
               </section>
               <section className="panel">
-                <h2>Was lernt das Modell?</h2>
+                <h2>{t("Was lernt das Modell?")}</h2>
                 <p>
-                  Das Modell vergleicht typische Wörter und Wortendungen. Es
-                  schlägt die ähnlichste Dokumentart vor. Bei zu geringer
-                  Übereinstimmung bleibt die Auswahl offen.
+                  {t(
+                    "Das Modell vergleicht typische Wörter und Wortendungen. Es schlägt die ähnlichste Dokumentart vor. Bei zu geringer Übereinstimmung bleibt die Auswahl offen.",
+                  )}
                 </p>
                 <p>
-                  Kontrollieren Sie im Archiv die Dokumentart und geben Sie
-                  geeignete, möglichst anonymisierte Beispiele einzeln frei.
-                  Nutzen Sie keine Normtexte als Trainingsdaten.
+                  {t(
+                    "Kontrollieren Sie im Archiv die Dokumentart und geben Sie geeignete, möglichst anonymisierte Beispiele einzeln frei. Nutzen Sie keine Normtexte als Trainingsdaten.",
+                  )}
                 </p>
                 <p>
-                  Wenn Sie eine Freigabe zurücknehmen oder ein freigegebenes
-                  Dokument löschen, wird das Modell sofort neu berechnet.
-                  Vorhandene Prüfvorschläge bleiben erhalten.
+                  {t(
+                    "Wenn Sie eine Freigabe zurücknehmen oder ein freigegebenes Dokument löschen, wird das Modell sofort neu berechnet. Vorhandene Prüfvorschläge bleiben erhalten.",
+                  )}
                 </p>
                 <a className="link" href="#archiv">
-                  Freigaben im Archiv bearbeiten <ArrowRight size={16} />
+                  {t("Freigaben im Archiv bearbeiten")} <ArrowRight size={16} />
                 </a>
               </section>
             </div>

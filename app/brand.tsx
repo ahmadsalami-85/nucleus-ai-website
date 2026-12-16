@@ -1,6 +1,9 @@
+"use client";
+import { useLanguage } from "./language";
 export function Brand() {
+  const { t } = useLanguage();
   return (
-    <a className="brand" href="/" title="Startseite">
+    <a className="brand" href="/" title={t("Startseite")}>
       <svg
         aria-hidden="true"
         width="36"

@@ -8,10 +8,27 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 const out = process.env.NUCLEUS_BUNDLE || "dist/Nucleus";
+function checkPackage() {
+  if (!existsSync(out)) return;
+  for (const name of readdirSync(out, { recursive: true, encoding: "utf8" })) {
+    if (
+      /(^|[\\/])(qa|data|\.env[^\\/]*)([\\/]|$)|\.(sqlite3?|db)([-.].*)?$/i.test(
+        name,
+      )
+    )
+      throw new Error(
+        "Unerwartete Daten im Ausgabeordner. Bitte einen leeren Ordner verwenden.",
+      );
+  }
+}
+checkPackage();
 const copy = (src, to) =>
   cpSync(src, join(out, to), { recursive: true, dereference: true });
 mkdirSync(out, { recursive: true });
-copy(".next/standalone", ".");
+// Package only Next.js runtime files, never additional traced workspace folders.
+for (const name of [".next", "node_modules", "server.js", "package.json"]) {
+  copy(join(".next/standalone", name), name);
+}
 copy(".next/static", ".next/static");
 copy("public", "public");
 copy("docs", "Dokumentation");
@@ -56,4 +73,5 @@ writeFileSync(
     "",
   ].join("\r\n"),
 );
+checkPackage();
 console.log("Windows-Paket erstellt unter " + out);

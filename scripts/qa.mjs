@@ -1,179 +1,159 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
-import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  cpSync,
-  rmSync,
-  writeFileSync,
-  existsSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdirSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-const root = mkdtempSync(join(tmpdir(), "nucleus-qa-"));
-const dir = join(root, "app");
-cpSync(process.env.NUCLEUS_BUNDLE || "dist/Nucleus", dir, { recursive: true });
-mkdirSync("qa", { recursive: true });
+import assert from "node:assert/strict";
+
 const port = "3288",
-  url = "http://127.0.0.1:" + port;
-writeFileSync(
-  join(dir, "block.cjs"),
-  `
-const net=require("node:net")
-const original=net.Socket.prototype.connect
-net.Socket.prototype.connect=function(...args){
- const options=Array.isArray(args[0])?args[0][0]:args[0]
- const host=typeof options==="object"?options.host:args[1]
- if(host&&!["127.0.0.1","::1","localhost"].includes(host)){
-   require("node:fs").writeFileSync("external.txt","blockiert")
-   throw Error("Netzwerkzugriff gesperrt")
- }
- return original.apply(this,args)
-}`,
-);
+  base = "http://127.0.0.1:" + port;
 const server = spawn(
-  join(dir, "node.exe"),
-  ["--require", "./block.cjs", "server.js"],
+  process.execPath,
+  ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", port],
   {
-    cwd: dir,
-    windowsHide: true,
     stdio: "inherit",
-    env: {
-      ...process.env,
-      HOSTNAME: "127.0.0.1",
-      PORT: port,
-      NEXT_TELEMETRY_DISABLED: "1",
-      NUCLEUS_DATA: join(root, "data"),
-    },
+    windowsHide: true,
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
   },
 );
 let browser;
 try {
+  mkdirSync("qa", { recursive: true });
   for (let i = 0; i < 40; i++) {
     try {
-      if ((await fetch(url)).ok) break;
+      if ((await fetch(base)).ok) break;
     } catch {}
     await sleep(250);
   }
   assert.equal(server.exitCode, null);
+  for (const path of ["/arbeitsbereich", "/api/lokal"])
+    assert.equal(
+      (
+        await fetch(base + path, {
+          method: path.includes("api") ? "POST" : "GET",
+        })
+      ).status,
+      404,
+    );
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
-  const p = await browser.newPage({ locale: "de-DE", acceptDownloads: true });
-  const issues = [];
-  p.setDefaultTimeout(5500);
-  p.on("pageerror", (e) => issues.push(e.message));
-  p.on("console", (e) => {
-    if (e.type() === "error") issues.push(e.text());
-  });
-  p.on("response", (r) => {
-    if (r.status() >= 400) issues.push(r.status() + " " + r.url());
-  });
-  await p.route("**/*", (r) => {
-    if (new URL(r.request().url()).origin !== url) {
-      issues.push(r.request().url());
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/*", (r) => {
+    if (new URL(r.request().url()).origin !== base) {
+      errors.push(r.request().url());
       return r.abort();
     }
     return r.continue();
   });
-  const text = (s) => p.getByText(s, { exact: true }).first();
-  const click = async (s) => text(s).click();
-  const capture = async (name) => {
-    await p.evaluate(() => document.fonts.ready);
+  await page.goto(base);
+  assert.equal(await page.locator("html").getAttribute("lang"), "de");
+  for (const lang of ["de", "en"]) {
+    await page.getByText(lang.toUpperCase(), { exact: true }).click();
+    await page.locator("html[lang=" + lang + "]").waitFor();
+    await page.reload();
+    assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    assert.match(
+      await page.locator("main").innerText(),
+      lang === "de" ? /Wir trainieren/ : /We’re training/,
+    );
     assert.equal(
-      await p.evaluate(() => document.documentElement.scrollWidth > innerWidth),
-      false,
-      name,
+      await page.locator("form,[download],a[href*='arbeitsbereich']").count(),
+      0,
     );
-    await p.screenshot({ path: "qa/" + name + ".png", fullPage: true });
-    await p.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
-    const violations = await p.evaluate(async () =>
-      (await window.axe.run()).violations.map((v) => [
-        v.id,
-        v.nodes[0].target,
-        v.nodes[0].failureSummary,
-      ]),
+    await page
+      .getByRole("button", {
+        name: lang === "de" ? "Unsere Vision" : "Our vision",
+      })
+      .click();
+    await page.locator("dialog[open]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".share").click();
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.locator("dialog .primary").click();
+    assert.match(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      /Nucleus AI/,
     );
-    if (violations.length) issues.push({ name, violations });
-  };
-  for (const width of [375, 768, 1440]) {
-    await p.setViewportSize({ width, height: 800 });
-    await p.goto(url);
-    await capture("start-" + width);
-    if (width === 375) {
-      await p.getByRole("button", { name: "Menü" }).click();
-      await click("Funktionen");
-      await p.waitForURL("**/#funktionen");
+    assert.ok(
+      (await page.locator("dialog a").getAttribute("href")).startsWith(
+        "mailto:?",
+      ),
+    );
+    await page.locator(".close").click();
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [844, 390],
+      [768, 1024],
+      [1440, 900],
+      [1280, 700],
+      [1024, 800],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+        false,
+      );
+      await page.screenshot({
+        path: "qa/brand-" + lang + width + ".png",
+        fullPage: true,
+      });
     }
-    await p.goto(url + "/arbeitsbereich");
-    await text("Neues Dokument").waitFor();
-    await capture("app-" + width);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    const frame = () => page.locator("canvas").evaluate((c) => c.toDataURL());
+    const playback = page.locator(".playback");
+    await playback.click();
+    await sleep(150);
+    const still = await frame();
+    await sleep(200);
+    assert.ok(still === (await frame()), "Paused frame changed");
+    await playback.click();
+    await sleep(350);
+    assert.ok(still !== (await frame()), "Scene did not resume");
+    for (const selector of [
+      "nav button:nth-child(2)",
+      ".story .status",
+      ".actions a",
+      ".cases button",
+    ]) {
+      await page.locator(selector).first().click();
+      if (selector === ".actions a") {
+        await page.waitForURL("**/#examples");
+        await sleep(800);
+        continue;
+      }
+      await page.locator("dialog[open]").waitFor();
+      await page.keyboard.press("Escape");
+    }
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".menu").click();
+    await page.locator("nav button").last().click();
+    await page.locator("dialog[open]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await sleep(500);
+    await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
+    assert.deepEqual(
+      await page.evaluate(async () =>
+        (await window.axe.run()).violations.map((v) => v.id),
+      ),
+      [],
+    );
   }
-  await p.goto(url);
-  await click("Demo ansehen");
-  await click("Beispiel prüfen");
-  await text("Prüfergebnis").waitFor();
-  assert.equal(await p.locator("[name=label]").inputValue(), "Bautagesbericht");
-  await capture("pruefung");
-  await p.locator("[name=train]").check();
-  await click("Prüfung bestätigen und ablegen");
-  await text("Projektarchiv").waitFor();
-  await click("Modell");
-  await click("Modell trainieren");
-  await text("Aktive Version · v2").waitFor();
-  await click("Archiv");
-  await click("Muster-Bautagesbericht.txt");
-  const download = p.waitForEvent("download");
-  await click("Original");
-  assert.equal(
-    (await download).suggestedFilename(),
-    "Muster-Bautagesbericht.txt",
-  );
-  await p.locator("[name=train]").uncheck();
-  await click("Änderungen speichern");
-  await text("Projektarchiv").waitFor();
-  await click("Modell");
-  await text("Aktive Version · v3").waitFor();
-  await click("Normen");
-  await click("Quelle hinzufügen");
-  await p.locator("[name=name]").fill("DIN 1045-2");
-  await p.locator("[name=edition]").fill("2023-08");
-  await p.locator("[name=title]").fill("Fiktive Quelle zur Funktionsprüfung");
-  const sheet = await browser.newPage();
-  await sheet.setContent("<p>Eigener Testtext zum Schalungsplan</p>");
-  const buffer = await sheet.pdf();
-  await sheet.close();
-  await p
-    .locator("[name=file]")
-    .setInputFiles({ name: "probe.pdf", mimeType: "application/pdf", buffer });
-  await p.locator("[name=rights]").check();
-  await click("Quelle importieren");
-  await p.getByText(/Quelle aufgenommen/).waitFor();
-  await p.getByPlaceholder("z. B. Betondeckung").fill("Schalungsplan");
-  await click("Lokal suchen");
-  await text("Eigener Testtext zum Schalungsplan").waitFor();
-  await capture("normen");
-  await click("Archiv");
-  await click("Muster-Bautagesbericht.txt");
-  await p.getByText(/Kennung und Ausgabe gefunden/).waitFor();
-  await click("Dokumente");
-  await click("Beispiel öffnen");
-  await click("Beispiel prüfen");
-  await p.getByText(/Datei bereits vorhanden/).waitFor();
-  await p.setViewportSize({ width: 375, height: 667 });
-  await capture("mobil");
-  p.on("dialog", (d) => d.accept());
-  await click("Dokument löschen");
-  await text("Dokument entfernt.").waitFor();
-  await click("Normen");
-  await p.getByRole("button", { name: /Quelle löschen/ }).click();
-  await text("Quelle entfernt.").waitFor();
-  assert.deepEqual(issues, []);
-  assert.equal(existsSync(join(dir, "external.txt")), false);
-  console.log("Browserprüfung bestanden");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(base);
+  await sleep(500);
+  assert.equal(await page.locator(".playback").isVisible(), false);
+  assert.deepEqual(errors, []);
+  console.log("DE + EN OK");
 } finally {
   await browser?.close();
   server.kill();
-  await sleep(500);
-  rmSync(root, { recursive: true, force: true, maxRetries: 3 });
 }

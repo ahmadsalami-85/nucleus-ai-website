@@ -1,203 +1,291 @@
+"use client";
+import { useRef, useState, useEffect } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
-  CirclePlay,
-  FileCheck2,
-  LibraryBig,
-  FolderOpen,
-  ShieldCheck,
-  Plus,
-  WifiOff,
-  HardDrive,
-  ChevronRight,
+  ArrowDown,
+  Globe,
+  Share2,
+  Check,
+  Copy,
+  Mail,
+  X,
+  Menu,
+  Sparkle,
+  HardHat,
+  DraftingCompass,
+  Building2,
+  Ruler,
 } from "lucide-react";
-import { Nav } from "./nav";
+import { Structure } from "./structure";
 import { Brand } from "./brand";
+import { LanguageSwitch, useLanguage } from "./language";
+import { description, title } from "@/lib/language";
 
-const features = [
+const subjects = [
   {
-    Icon: FileCheck2,
-    title: "Dokumentenprüfung",
-    text: "Bautagesberichte, Lieferscheine, Rechnungen und Abnahmen einordnen und auf fehlende Angaben prüfen.",
-    url: "eingang",
+    image: "structure",
+    topic: "Vision",
+    line: "Das KI-Modell",
+    accent: "für den Bau.",
+    intro: description,
+    heading: "Was wäre, wenn eine Frage genügt?",
+    detail:
+      "Auf der Baustelle bleibt oft wenig Zeit, Berichte und Normen zu durchsuchen. Unser Ziel ist eine KI, die direkt auf Ihrem Rechner die passende Textstelle findet. Auch ohne Internet.",
   },
   {
-    Icon: LibraryBig,
-    title: "Normenrecherche",
-    text: "DIN-Verweise und Ausgaben abgleichen und Fundstellen in Ihren eigenen Regelwerken nachlesen.",
-    url: "normen",
+    image: "plans",
+    topic: "Bauunterlagen",
+    line: "Viele Akten.",
+    accent: "Eine Frage.",
+    intro:
+      "Welche Mängel sind noch offen? Nucleus AI soll die entscheidenden Einträge in Ihren Abnahmeprotokollen finden.",
+    heading: "Was fehlt noch im Westflügel?",
+    detail:
+      "Ein Fenster schließt nicht richtig. Wurde der Mangel inzwischen behoben? Nucleus AI soll die erste Meldung und den letzten Vermerk zur Nachbesserung zusammenführen.",
   },
   {
-    Icon: FolderOpen,
-    title: "Projektarchiv",
-    text: "Geprüfte Originale nach Bauvorhaben ablegen, wiederfinden und per Prüfsumme vergleichen.",
-    url: "archiv",
+    image: "facade",
+    topic: "Baunormen",
+    line: "Die Norm.",
+    accent: "Die Fundstelle.",
+    intro:
+      "Welche Ausgabe nennt die Baubeschreibung? Nucleus AI soll Sie von einem DIN-Verweis zur passenden Passage in Ihrer Normensammlung führen.",
+    heading: "Welche Fassung ist gemeint?",
+    detail:
+      "Die Ausschreibung nennt eine ältere DIN-Ausgabe. Unser Ziel ist es, den Unterschied zu Ihrer Ausgabe sichtbar zu machen, damit Sie die richtige Fassung prüfen können.",
   },
-];
-const questions = [
-  [
-    "Funktioniert Nucleus AI ohne Internet?",
-    "Ja. Nach der Installation laufen Textextraktion, Klassifikation und Suche auf Ihrem Rechner. Für den Betrieb brauchen Sie weder ein Cloud-Konto noch einen API-Schlüssel.",
-  ],
-  [
-    "Welche Dateien kann ich prüfen?",
-    "PDF-Dateien mit Textschicht und UTF-8-Textdateien bis 8 MB. Bei reinen Bildscans ist vorab eine lokale Texterkennung nötig. Pläne und Zeichnungen wertet das Modell nicht aus.",
-  ],
-  [
-    "Welche Normen sind enthalten?",
-    "Die Bibliothek ist anfangs leer. Importieren Sie nur Regelwerke und Bauvorschriften, die Sie lokal speichern und durchsuchen dürfen. Sie pflegen Ausgaben und Geltungsbereich selbst.",
-  ],
-  [
-    "Was bedeutet eine erfolgreiche Prüfung?",
-    "Das System sucht nach typischen Begriffen und formalen Verweisen. Es bestätigt weder die Echtheit einer Unterschrift noch die technische oder rechtliche Zulässigkeit eines Bauvorhabens. Die fachliche Entscheidung bleibt bei Ihnen.",
-  ],
-  [
-    "Wie lernt das Modell dazu?",
-    "Das Startmodell lernt aus 32 fiktiven Kurztexten. Nach der fachlichen Prüfung können Sie einzelne Dokumente für das Training freigeben und unter „Modell“ eine neue Version berechnen lassen.",
-  ],
-];
-
+] as const;
+const audience = [
+  [HardHat, "Bauleitung"],
+  [DraftingCompass, "Architektur"],
+  [Ruler, "Ingenieurwesen"],
+  [Building2, "Bauunternehmen"],
+] as const;
+const motionTokens = { rise: 0.8, ease: [0.22, 1, 0.36, 1] as const };
 export default function Home() {
+  const { t } = useLanguage();
+  const [index, setIndex] = useState(0);
+  const [sharing, setSharing] = useState(false);
+  const [url, setUrl] = useState("");
+  const [copied, setCopied] = useState<"ok" | "manual" | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [hidden, hide] = useState(false);
+  const reduced = useReducedMotion();
+  const slide = subjects[index];
+  useEffect(() => {
+    let prev = window.scrollY;
+    function scroll() {
+      const delta = window.scrollY - prev;
+      if (Math.abs(delta) < 6) return;
+      hide(delta > 0 && window.scrollY > 130);
+      prev = window.scrollY;
+    }
+    function closeMenu(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenu(false);
+    }
+    window.addEventListener("keydown", closeMenu);
+    window.addEventListener("scroll", scroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("keydown", closeMenu);
+    };
+  }, []);
+  function open(share: boolean, topic = 0) {
+    setIndex(topic);
+    setMenu(false);
+    setCopied(null);
+    setSharing(share);
+    const here = new URL("/", location.href);
+    setUrl(
+      ["localhost", "127.0.0.1", "[::1]"].includes(here.hostname)
+        ? ""
+        : here.href,
+    );
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }
+  const message =
+    t(title) + "\n\n" + t(description) + (url ? "\n\n" + url : "");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url || message);
+      setCopied("ok");
+    } catch {
+      setCopied("manual");
+    }
+  }
   return (
-    <>
-      <Nav />
-      <main>
-        <section className="hero">
-          <div className="wrap">
-            <div className="eyebrow">Offline-KI für das Bauwesen</div>
-            <h1>
-              Bauakten prüfen.
-              <br />
-              <span>Normen finden.</span>
-            </h1>
-            <p>
-              Mit Nucleus AI prüfen Sie Bauunterlagen, durchsuchen Ihre
-              Regelwerke und legen Dokumente projektweise ab. Direkt auf Ihrem
-              Rechner.
-            </p>
-            <div className="actions">
-              <a className="btn gold" href="/arbeitsbereich">
-                Dokument prüfen <ArrowRight size={20} />
-              </a>
-              <a className="btn outline" href="/arbeitsbereich#beispiel">
-                <CirclePlay size={20} /> Demo ansehen
-              </a>
-            </div>
-            <div className="claims">
-              <span>
-                <WifiOff /> Offline nutzbar
-              </span>
-              <span>
-                <HardDrive /> Lokale Datenhaltung
-              </span>
-              <span>
-                <ShieldCheck /> Ohne Cloud
-              </span>
-            </div>
-          </div>
-        </section>
-        <section
-          id="funktionen"
-          aria-label="Funktionen"
-          className="features wrap"
-        >
-          {features.map(({ Icon, title, text, url }) => (
-            <a key={url} href={"/arbeitsbereich#" + url}>
-              <div className="feature-icon">
-                <Icon size={32} strokeWidth={1.75} />
-                <ArrowRight size={22} />
-              </div>
-              <h2>{title}</h2>
-              <p>{text}</p>
-            </a>
-          ))}
-        </section>
-        <section className="flow" id="ablauf">
-          <div className="wrap split">
-            <div>
-              <div className="eyebrow">So funktioniert’s</div>
-              <h2>
-                Vom Baustellenbericht
-                <br />
-                zur Projektakte.
-              </h2>
-              <a className="textlink" href="/arbeitsbereich#beispiel">
-                Musterbericht öffnen <ChevronRight size={18} />
-              </a>
-            </div>
-            <ol>
-              <li>
-                <h3>Projekt wählen und Datei einlesen</h3>
-                <p>
-                  Legen Sie das Bauvorhaben fest und öffnen Sie eine Textdatei
-                  oder ein PDF mit Textschicht.
-                </p>
-              </li>
-              <li>
-                <h3>Vorschlag und Verweise prüfen</h3>
-                <p>
-                  Kontrollieren Sie Dokumentart, fehlende Angaben und zitierte
-                  Ausgaben anhand Ihrer lokalen Quellen.
-                </p>
-              </li>
-              <li>
-                <h3>Ablage bestätigen</h3>
-                <p>
-                  Geben Sie das Original für die Projektakte frei. Sie
-                  entscheiden separat, ob das Modell daraus lernen darf.
-                </p>
-              </li>
-            </ol>
-          </div>
-        </section>
-        <section id="datenschutz" className="privacy">
-          <div className="wrap split">
-            <div>
-              <div className="eyebrow">Datenschutz</div>
-              <h2>
-                Ihre Bauakte bleibt
-                <br />
-                auf Ihrem Rechner.
-              </h2>
-            </div>
-            <div>
-              <p>
-                Sie arbeiten im Browser an einem lokalen Einzelplatz. Die
-                Anwendung speichert Originale, Textauszüge und Modellparameter
-                in einer lokalen Datenbank.
-              </p>
-              <p>
-                Schützen Sie das Benutzerkonto und verschlüsseln Sie Laufwerk
-                und Sicherungen. Für den ersten Test empfehlen wir den fiktiven
-                Musterbericht.
-              </p>
-            </div>
-          </div>
-        </section>
-        <section className="wrap split questions" id="faq">
-          <div>
-            <div className="eyebrow">FAQ</div>
-            <h2>Häufige Fragen</h2>
-          </div>
-          <div>
-            {questions.map(([q, a]) => (
-              <details key={q}>
-                <summary>
-                  {q}
-                  <Plus size={20} />
-                </summary>
-                <p>{a}</p>
-              </details>
+    <div className="campaign" data-paused={paused}>
+      <header className={hidden && !menu ? "mast hidden" : "mast"}>
+        <div className="wrap bar">
+          <Brand />
+          <nav
+            id="topics"
+            className={menu ? "expanded" : ""}
+            aria-label={t("Themen")}
+          >
+            {subjects.map((s, i) => (
+              <button key={s.image} onClick={() => open(false, i)}>
+                {t(s.topic)}
+              </button>
             ))}
+          </nav>
+          <div className="tools">
+            <Globe size={16} aria-hidden="true" />
+            <LanguageSwitch />
+            <button className="share" onClick={() => open(true)}>
+              {t("Teilen")}
+              <Share2 size={15} />
+            </button>
+            <button
+              className="menu"
+              aria-label={t("Menü")}
+              aria-controls="topics"
+              aria-expanded={menu}
+              onClick={() => setMenu(!menu)}
+            >
+              {menu ? <X size={18} /> : <Menu size={18} />}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main onClick={() => setMenu(false)}>
+        <section className="hero">
+          <div className="halo" aria-hidden="true" />
+          <div className="story">
+            <button className="status" onClick={() => open(false)}>
+              <Sparkle fill="currentColor" size={15} />
+              {t("Modell im Training")}
+              <ArrowRight size={15} />
+            </button>
+            <h1>
+              {t(subjects[0].line)}
+              <br />
+              <span>{t(subjects[0].accent)}</span>
+            </h1>
+            <p>{t(description)}</p>
+            <div className="actions">
+              <button className="primary" onClick={() => open(false)}>
+                {t("Unsere Vision")}
+                <ArrowRight size={17} />
+              </button>
+              <a href="#examples" className="secondary">
+                {t("Beispiele")}
+                <ArrowDown size={16} />
+              </a>
+            </div>
+          </div>
+          <Structure paused={paused} toggle={() => setPaused(!paused)} />
+          <div className="audience">
+            <p>{t("In Entwicklung für")}</p>
+            <div className="audience-list">
+              {audience.map(([Icon, name]) => (
+                <span key={name}>
+                  <Icon strokeWidth={1.8} />
+                  {t(name)}
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+        <section id="examples" className="examples">
+          <div className="wrap">
+            <h2>{t("Anwendungsbeispiele")}</h2>
+            <div className="cases">
+              {subjects.slice(1).map((s, i) => (
+                <motion.article
+                  key={s.image}
+                  initial={false}
+                  whileInView={reduced ? {} : { opacity: [0, 1], y: [18, 0] }}
+                  viewport={{ once: true, amount: 0.12 }}
+                  transition={{
+                    duration: motionTokens.rise,
+                    delay: i * 0.1,
+                    ease: motionTokens.ease,
+                  }}
+                >
+                  <div className="topic">{t(s.topic)}</div>
+                  <h3>
+                    {t(s.line)} <span>{t(s.accent)}</span>
+                  </h3>
+                  <p>{t(s.intro)}</p>
+                  <button
+                    className="secondary"
+                    onClick={() => open(false, i + 1)}
+                  >
+                    {t("Beispiel ansehen")}
+                    <ArrowRight size={16} />
+                  </button>
+                </motion.article>
+              ))}
+            </div>
           </div>
         </section>
       </main>
-      <footer>
-        <div className="wrap bar">
-          <Brand />
-          <a href="#datenschutz">Datenschutz</a>
-          <a href="/arbeitsbereich">Zum Arbeitsbereich →</a>
+      <dialog
+        ref={dialog}
+        aria-labelledby="dialog-heading"
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current.close();
+        }}
+      >
+        <div className="sheet">
+          <button
+            className="close"
+            aria-label={t("Schließen")}
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={21} />
+          </button>
+          <div className="status">{t("Modell im Training")}</div>
+          <h2 id="dialog-heading">
+            {t(sharing ? "Projekt teilen" : slide.heading)}
+          </h2>
+          <p>{t(sharing ? description : slide.detail)}</p>
+          {sharing ? (
+            <>
+              <div className="options">
+                <button className="primary" onClick={copy}>
+                  {copied === "ok" ? <Check size={18} /> : <Copy size={18} />}
+                  <span role="status">
+                    {copied === "ok"
+                      ? t(url ? "Link kopiert" : "Text kopiert")
+                      : t(url ? "Link kopieren" : "Text kopieren")}
+                  </span>
+                </button>
+                <a
+                  href={
+                    "mailto:?subject=" +
+                    encodeURIComponent(t(title)) +
+                    "&body=" +
+                    encodeURIComponent(message)
+                  }
+                >
+                  <Mail size={18} />
+                  {t("Per E-Mail teilen")}
+                </a>
+              </div>
+              {copied === "manual" && (
+                <label>
+                  {t("Bitte den Text auswählen und kopieren.")}
+                  <textarea
+                    readOnly
+                    onFocus={(e) => e.currentTarget.select()}
+                    value={url || message}
+                  />
+                </label>
+              )}
+            </>
+          ) : (
+            <button className="primary" onClick={() => open(true)}>
+              {t("Projekt teilen")}
+              <Share2 size={18} />
+            </button>
+          )}
         </div>
-      </footer>
-    </>
+      </dialog>
+    </div>
   );
 }
