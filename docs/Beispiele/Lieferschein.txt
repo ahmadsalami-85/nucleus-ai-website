@@ -1,0 +1,7 @@
+Fiktiver Lieferschein LS-TEST-014
+Projekt: Übungsprojekt West
+Lieferdatum: 12.05.2026
+Lieferort: Baustelle West
+Artikel: Musterziegel
+Menge: 12 Stück
+Empfänger: Musterteam Rohbau
