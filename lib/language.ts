@@ -1,5 +1,4 @@
 export type Language = "en" | "de";
-export const languageCookie = "nucleus-language";
 export const title = "Nucleus AI – KI für das Bauwesen";
 export const description =
   "Wir trainieren Nucleus AI darauf, Bauunterlagen zu verstehen und relevante Stellen in deutschen Baunormen zu finden.";

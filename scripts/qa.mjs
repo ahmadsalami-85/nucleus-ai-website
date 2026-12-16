@@ -50,8 +50,6 @@ try {
   for (const lang of ["de", "en"]) {
     await page.getByText(lang.toUpperCase(), { exact: true }).click();
     await page.locator("html[lang=" + lang + "]").waitFor();
-    await page.reload();
-    assert.equal(await page.locator("html").getAttribute("lang"), lang);
     assert.match(
       await page.locator("main").innerText(),
       lang === "de" ? /Wir trainieren/ : /We’re training/,
@@ -147,9 +145,16 @@ try {
       [],
     );
   }
+  await page.reload();
+  assert.equal(await page.locator("html").getAttribute("lang"), "de");
+  await page
+    .context()
+    .addCookies([{ name: "nucleus-language", value: "en", url: base }]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(base);
   await sleep(500);
+  assert.equal(await page.locator("html").getAttribute("lang"), "de");
+  assert.match(await page.title(), /KI für das Bauwesen/);
   assert.equal(await page.locator(".playback").isVisible(), false);
   assert.deepEqual(errors, []);
   console.log("DE + EN OK");

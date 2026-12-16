@@ -6,13 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  type Language,
-  translator,
-  title,
-  description,
-  languageCookie,
-} from "@/lib/language";
+import { type Language, translator, title, description } from "@/lib/language";
 
 const Locale = createContext<{
   language: Language;
@@ -26,11 +20,6 @@ export function LanguageProvider({
   children: ReactNode;
 }) {
   const [language, setLanguage] = useState(initial);
-  function change(value: Language) {
-    document.cookie =
-      languageCookie + "=" + value + "; Max-Age=31536000; Path=/; SameSite=Lax";
-    setLanguage(value);
-  }
   useEffect(() => {
     const t = translator(language);
     document.documentElement.lang = language;
@@ -40,7 +29,9 @@ export function LanguageProvider({
       ?.setAttribute("content", t(description));
   }, [language]);
   return (
-    <Locale.Provider value={{ language, change }}>{children}</Locale.Provider>
+    <Locale.Provider value={{ language, change: setLanguage }}>
+      {children}
+    </Locale.Provider>
   );
 }
 export function useLanguage() {
